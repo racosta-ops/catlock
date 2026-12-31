@@ -1,14 +1,18 @@
 name: ci
-on: [push, pull_request]
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
 permissions:
   contents: read
 jobs:
   linux:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - run: cd linux && python3 -m unittest -v
-      - run: sh -n linux/install.sh && sh -n linux/uninstall.sh
+      - run: for f in linux/*.sh macos/*.sh; do sh -n "$f"; done
   macos:
     strategy:
       fail-fast: false
@@ -16,13 +20,41 @@ jobs:
         os: [macos-latest, macos-15-intel]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
-      - run: uname -m && macos/install.sh
-      - run: lipo macos/build/catlock -verify_arch x86_64 arm64
-      - run: macos/build/catlock --selftest
-      - name: LaunchAgent is running
+      - uses: actions/checkout@v5
+      - run: uname -m && macos/build.sh
+      - name: Check the DMG and run the app from it
         run: |
+          set -eux
+          hdiutil attach -nobrowse -mountpoint /tmp/dmg macos/build/catlock.dmg
+          ls -la /tmp/dmg
+          cp -R /tmp/dmg/catlock.app /Applications/
+          hdiutil detach /tmp/dmg
+          app=/Applications/catlock.app
+          plutil -lint "$app/Contents/Info.plist"
+          codesign --verify --strict --verbose "$app"
+          lipo "$app/Contents/MacOS/catlock" -verify_arch x86_64 arm64
+          test -s "$app/Contents/Resources/catlock.icns"
+          "$app/Contents/MacOS/catlock" --selftest
+          open "$app"
           sleep 3
-          launchctl print "gui/$(id -u)/io.github.racosta-ops.catlock" | grep "state = running"
-          cat ~/Library/Logs/catlock.log
-      - run: macos/uninstall.sh
+          pgrep -x catlock
+      - run: macos/install.sh && sleep 3 && pgrep -x catlock
+      - uses: actions/upload-artifact@v4
+        if: matrix.os == 'macos-latest'
+        with:
+          name: dmg
+          path: macos/build/catlock.dmg
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [linux, macos]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: dmg
+      - run: gh release create "$GITHUB_REF_NAME" catlock.dmg --verify-tag --title "catlock ${GITHUB_REF_NAME#v}" --notes-file macos/RELEASE.md
+        env:
+          GH_TOKEN: ${{ github.token }}

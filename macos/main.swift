@@ -2,6 +2,7 @@
 // If this process dies its event tap goes with it, so the keyboard unlocks.
 import AppKit
 import ApplicationServices
+import ServiceManagement
 
 let escKey: Int64 = 53
 let window = 0.4   // max seconds between the two Esc presses
@@ -86,9 +87,86 @@ func notify(_ text: String) {
     try? p.run()
 }
 
+/// Menu bar icon. The mouse still works while locked, so this is also a way out.
+final class Menu: NSObject, NSApplicationDelegate, NSMenuDelegate {
+    var item: NSStatusItem?
+    let toggleItem = NSMenuItem(title: "", action: #selector(toggle), keyEquivalent: "")
+    let loginItem = NSMenuItem(title: "Open at Login", action: #selector(toggleLogin), keyEquivalent: "")
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        self.item = item
+        let m = NSMenu()
+        m.delegate = self
+        m.addItem(toggleItem)
+        if #available(macOS 13, *) { m.addItem(loginItem) }
+        m.addItem(.separator())
+        let quit = NSMenuItem(title: "Quit catlock", action: #selector(quit), keyEquivalent: "")
+        m.addItem(quit)
+        for i in [toggleItem, loginItem, quit] { i.target = self }
+        item.menu = m
+        refresh()
+
+        // Ask once, then wait for the user to allow it in System Settings
+        if AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary) {
+            startTap()
+            return
+        }
+        print("waiting for Accessibility permission")
+        Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { timer in
+            guard AXIsProcessTrusted() else { return }
+            timer.invalidate()
+            startTap()
+        }
+    }
+
+    func refresh() {
+        toggleItem.title = tap == nil ? "Allow in Accessibility Settings…"
+            : locked ? "Unlock Keyboard" : "Lock Keyboard (Esc Esc)"
+        item?.button?.image = NSImage(systemSymbolName: locked ? "lock.fill" : "keyboard",
+                                      accessibilityDescription: locked ? "Keyboard locked" : "catlock")
+    }
+
+    func menuWillOpen(_ menu: NSMenu) {
+        if #available(macOS 13, *) {
+            loginItem.state = SMAppService.mainApp.status == .enabled ? .on : .off
+        }
+    }
+
+    @objc func toggle() {
+        if tap == nil {
+            NSWorkspace.shared.open(URL(string:
+                "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
+        } else {
+            detector = DoubleEsc()
+            setLocked(!locked)
+        }
+    }
+
+    @objc func toggleLogin() {
+        guard #available(macOS 13, *) else { return }
+        let service = SMAppService.mainApp
+        do {
+            if service.status == .enabled { try service.unregister() } else { try service.register() }
+        } catch {
+            print("login item: \(error)")
+            SMAppService.openSystemSettingsLoginItems()
+        }
+    }
+
+    @objc func quit() { NSApp.terminate(nil) }
+}
+
+let menu = Menu()
 var detector = DoubleEsc()
 var locked = false
 var tap: CFMachPort?
+
+func setLocked(_ on: Bool) {
+    locked = on
+    menu.refresh()
+    notify(on ? "Locked" : "Unlocked")
+}
 
 func handle(_ type: CGEventType, _ event: CGEvent) -> Unmanaged<CGEvent>? {
     let pass = Unmanaged.passUnretained(event)
@@ -106,8 +184,7 @@ func handle(_ type: CGEventType, _ event: CGEvent) -> Unmanaged<CGEvent>? {
                         isRepeat: event.getIntegerValueField(.keyboardEventAutorepeat) != 0,
                         modifiers: hasModifiers(event.flags),
                         at: ProcessInfo.processInfo.systemUptime) {
-            locked.toggle()
-            notify(locked ? "Locked" : "Unlocked")
+            setLocked(!locked)
         }
         // The last Esc key-up belongs to the state it started in
         return wasLocked ? nil : pass
@@ -127,23 +204,24 @@ if CommandLine.arguments.contains("--selftest") {
     exit(0)
 }
 
-// Ask once, then wait for the user to allow it in System Settings
-if !AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary) {
-    print("waiting for Accessibility permission")
-    while !AXIsProcessTrusted() { sleep(2) }
+func startTap() {
+    let types: [UInt32] = [CGEventType.keyDown.rawValue, CGEventType.keyUp.rawValue,
+                           CGEventType.flagsChanged.rawValue, 14 /* NX_SYSDEFINED */]
+    let mask = types.reduce(CGEventMask(0)) { $0 | (CGEventMask(1) << CGEventMask($1)) }
+    tap = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap,
+                            options: .defaultTap, eventsOfInterest: mask,
+                            callback: { _, type, event, _ in handle(type, event) },
+                            userInfo: nil)
+    guard let port = tap else {
+        print("could not create the event tap")
+        exit(1)
+    }
+    CFRunLoopAddSource(CFRunLoopGetMain(), CFMachPortCreateRunLoopSource(nil, port, 0), .commonModes)
+    menu.refresh()
+    print("running")
 }
 
-let types: [UInt32] = [CGEventType.keyDown.rawValue, CGEventType.keyUp.rawValue,
-                       CGEventType.flagsChanged.rawValue, 14 /* NX_SYSDEFINED */]
-let mask = types.reduce(CGEventMask(0)) { $0 | (CGEventMask(1) << CGEventMask($1)) }
-tap = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap,
-                        options: .defaultTap, eventsOfInterest: mask,
-                        callback: { _, type, event, _ in handle(type, event) },
-                        userInfo: nil)
-guard let port = tap else {
-    print("could not create the event tap")
-    exit(1)
-}
-CFRunLoopAddSource(CFRunLoopGetMain(), CFMachPortCreateRunLoopSource(nil, port, 0), .commonModes)
-print("running")
-CFRunLoopRun()
+let app = NSApplication.shared
+app.setActivationPolicy(.accessory)  // menu bar only, no Dock icon
+app.delegate = menu
+app.run()

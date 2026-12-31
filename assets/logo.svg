@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2f4a7d"/><stop offset="1" stop-color="#162442"/>
+    </linearGradient>
+    <linearGradient id="cat" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffb95c"/><stop offset="1" stop-color="#f58a2e"/>
+    </linearGradient>
+  </defs>
+  <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#bg)"/>
+  <!-- shackle -->
+  <path d="M392 500V352a120 120 0 0 1 240 0v148" fill="none" stroke="#dbe4f3" stroke-width="58"/>
+  <!-- head: lock body with ears -->
+  <path d="M262 400q2-34 32-18l118 72h200l118-72q30-16 32 18v262a140 140 0 0 1-140 140H402a140 140 0 0 1-140-140z" fill="url(#cat)"/>
+  <path d="M302 436l66 42-66 44zM722 436l-66 42 66 44z" fill="#ffd9b0"/>
+  <!-- sleepy eyes -->
+  <g fill="none" stroke="#162442" stroke-linecap="round">
+    <path d="M346 590q40 38 80 0M598 590q40 38 80 0" stroke-width="24"/>
+    <path d="M228 652l84 10M232 724l82-16M796 652l-84 10M792 724l-82-16" stroke="#dbe4f3" stroke-width="13"/>
+  </g>
+  <!-- keyhole nose -->
+  <path d="M512 612a42 42 0 0 1 24 76l16 62a10 10 0 0 1-10 12h-60a10 10 0 0 1-10-12l16-62a42 42 0 0 1 24-76z" fill="#162442"/>
+</svg>
