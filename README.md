@@ -13,6 +13,8 @@ The mouse keeps working, and a notification shows "Locked" or "Unlocked".
 | Locks | all keyboards, or only the one you name | all keyboards |
 | Status | tested on Ubuntu 26.04 | builds, starts and passes logic tests on both chips in CI; **locking not yet tested on a real Mac** |
 
+**[Download for Mac (.dmg)](https://github.com/racosta-ops/catlock/releases/latest/download/catlock.dmg)** · [Install on Linux](#linux)
+
 ## Install
 
 ### Linux
@@ -31,7 +33,7 @@ Settings are in `/etc/catlock.conf`. After a change: `sudo systemctl restart cat
 
 ### macOS
 
-1. Download **catlock.dmg** from the [latest release](https://github.com/racosta-ops/catlock/releases/latest). One file covers Intel and Apple Silicon.
+1. Download [**catlock.dmg**](https://github.com/racosta-ops/catlock/releases/latest/download/catlock.dmg). One file covers Intel and Apple Silicon.
 2. Open it and drag **catlock** to **Applications**.
 3. Open catlock. macOS blocks it the first time because it is not signed with a paid Apple developer certificate. Go to System Settings > Privacy & Security, scroll down and click **Open Anyway**. On macOS 14 or older you can right-click the app and choose **Open** instead.
 4. Turn on **catlock** in System Settings > Privacy & Security > Accessibility. It starts working within a few seconds.
