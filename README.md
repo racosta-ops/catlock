@@ -1,4 +1,4 @@
-<img src="assets/logo.png" width="160" alt="catlock logo: a sleeping cat shaped like a padlock">
+<center><img src="assets/logo.png" width="160" alt="catlock logo: a sleeping cat shaped like a padlock"></center>
 
 # catlock
 
