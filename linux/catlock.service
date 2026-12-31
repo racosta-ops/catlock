@@ -1,0 +1,12 @@
+[Unit]
+Description=Double-tap Esc to lock/unlock the keyboard
+StartLimitIntervalSec=0
+
+[Service]
+EnvironmentFile=-/etc/catlock.conf
+ExecStart=/usr/local/bin/catlock
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

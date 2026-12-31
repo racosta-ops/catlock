@@ -1,0 +1,28 @@
+name: ci
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: cd linux && python3 -m unittest -v
+      - run: sh -n linux/install.sh && sh -n linux/uninstall.sh
+  macos:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: uname -m && macos/install.sh
+      - run: lipo macos/build/catlock -verify_arch x86_64 arm64
+      - run: macos/build/catlock --selftest
+      - name: LaunchAgent is running
+        run: |
+          sleep 3
+          launchctl print "gui/$(id -u)/io.github.racosta-ops.catlock" | grep "state = running"
+          cat ~/Library/Logs/catlock.log
+      - run: macos/uninstall.sh
